@@ -80,7 +80,7 @@ def train_random_forest():
     print(f"Training time: {training_time:.3f} seconds")
     print(f"Prediction time: {prediction_time:.3f} seconds")
 
-
+    participant_results = []
     print("\nPerformance by Participant")
     print("--------------------------")
 
@@ -98,6 +98,12 @@ def train_random_forest():
             labels=[1, 2, 3, 4, 5, 6],
             zero_division=0
         )
+        
+        participant_results.append([
+            subject_id,
+            accuracy,
+            macro_f1
+        ])
 
         print(
             f"Participant {subject_id}: "
@@ -105,6 +111,10 @@ def train_random_forest():
             f"Macro-F1={macro_f1:.4f}"
         )
     
+    with open(results_dir / "random_forest_participants.csv", "w", newline="") as file:
+        writer = csv.writer(file)
+        writer.writerow(["Participant", "Accuracy", "Macro-F1"])
+        writer.writerows(participant_results)
 
 
     # Save overall evaluation results
@@ -127,29 +137,6 @@ def train_random_forest():
         ])
 
     print("\nResults saved to:", results_file)
-
-    # Save overall evaluation results
-    results_file = results_dir / "random_forest_metrics.csv"
-
-    with open(results_file, "w", newline="") as file:
-        writer = csv.writer(file)
-
-        writer.writerow([
-            "Model", "Accuracy", "Macro-F1",
-            "Training Time (s)", "Prediction Time (s)"
-        ])
-
-        writer.writerow([
-            "Random Forest",
-            accuracy_score(y_val, predictions),
-            f1_score(y_val, predictions, average="macro"),
-            training_time,
-            prediction_time
-        ])
-
-    print("\nResults saved to:", results_file)
-
-
 
     return model
 
