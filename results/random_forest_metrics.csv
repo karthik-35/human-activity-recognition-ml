@@ -1,0 +1,2 @@
+Model,Accuracy,Macro-F1,Training Time (s),Prediction Time (s)
+Random Forest,0.9311493614658523,0.923283811599812,0.6879092920062249,0.01613099999667611
