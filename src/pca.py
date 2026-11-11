@@ -31,13 +31,24 @@ class PCAFromScratch:
         X_centered = X - mean
 
         # Find the principal directions
-        _, _, Vt = np.linalg.svd(
+        _, singular_values, Vt = np.linalg.svd(
             X_centered, full_matrices=False
         )
+
+        # Sample variances along all principal directions. A single centered
+        # sample has no variation; keep its variances finite and equal to zero.
+        all_variances = singular_values ** 2 / max(X.shape[0] - 1, 1)
+        total_variance = all_variances.sum()
+        if total_variance > 0:
+            variance_ratios = all_variances / total_variance
+        else:
+            variance_ratios = np.zeros_like(all_variances)
 
         # Save the fitted state only after SVD succeeds.
         self.mean_ = mean
         self.components_ = Vt[:self.n_components]
+        self.explained_variance_ = all_variances[:self.n_components]
+        self.explained_variance_ratio_ = variance_ratios[:self.n_components]
 
         return self
 

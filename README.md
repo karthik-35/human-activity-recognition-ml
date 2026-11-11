@@ -77,6 +77,36 @@ This trains Random Forest and evaluates it on a participant-separated validation
 
 These are validation results, not final test results.
 
+## PCA Explained Variance
+
+Run the analysis with the project virtual environment active:
+
+```bash
+python src/pca_analysis.py
+```
+
+This reuses our NumPy PCA implementation for 20, 50, and 100 components.
+PCA is fitted only on the training participants returned by the existing
+participant-separated split (`random_state=42`). Validation participants are
+excluded from fitting, and the held-out test split is never loaded.
+Features are centered using their training means, with no additional scaling.
+
+For each principal component, the explained variance is its squared singular
+value divided by `n_train - 1`. Its explained variance ratio divides that
+variance by the total variance across all training features, including discarded
+components. Summing the retained ratios gives the total fraction preserved.
+For data with no variation, the implementation reports zero variances and ratios.
+
+The script prints the totals and saves `results/pca_explained_variance.csv` and
+`results/pca_explained_variance.png`. The CSV contains a fraction in
+`total_explained_variance_ratio` and a percentage in `variance_preserved_percent`.
+
+Run the original PCA tests and the explained variance tests together:
+
+```bash
+python -m unittest discover -s src -p 'test_pca*.py' -v
+```
+
 ## Generated Results
 
 The `results/` folder contains:
@@ -84,6 +114,8 @@ The `results/` folder contains:
 - `random_forest_confusion_matrix.png`
 - `random_forest_metrics.csv`
 - `random_forest_participants.csv`
+- `pca_explained_variance.csv`
+- `pca_explained_variance.png`
 
 ## Project Status
 
