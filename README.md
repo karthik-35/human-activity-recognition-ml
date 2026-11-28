@@ -190,6 +190,86 @@ Run the original PCA tests and the explained variance tests together:
 python -m unittest discover -s src -p 'test_pca*.py' -v
 ```
 
+## Focused SVM + PCA Comparison
+
+**Research question:** Does reducing the number of features with PCA make RBF
+SVM faster while preserving its validation accuracy?
+
+Run the four configurations with the project virtual environment active:
+
+```bash
+python src/svm_pca_experiment.py
+```
+
+The experiment compares all 561 features against 100, 50, and 20 components
+from our existing NumPy `PCAFromScratch`. Every configuration uses the same
+5,551 training samples and 1,801 validation samples from
+`get_train_validation_data()`. Training and validation participants never
+overlap. The held-out test set is never loaded or evaluated.
+
+Each configuration independently fits a fresh `StandardScaler` on training
+data. PCA, when used, is fitted on the standardized training data only.
+Validation data is transformed using those fitted training means, scales,
+and PCA directions. PCA scores are not whitened or scaled again. Every SVM
+uses `SVC(kernel="rbf", C=1.0, gamma="scale", random_state=42)` with all other
+settings at their defaults. No hyperparameter search is performed.
+
+Training time includes scaling and transforming training data, fitting and
+applying PCA when present, and fitting SVM. Prediction time includes validation
+scaling, PCA transformation when present, and SVM prediction. Data loading,
+metrics, and plotting are excluded. Preprocessing is recomputed for each
+configuration, with no shared fitted scaler or cached PCA decomposition.
+
+| Configuration | SVM input features | Accuracy | Macro-F1 | Training (s) | Prediction (s) | PCA variance retained |
+|---|---:|---:|---:|---:|---:|---:|
+| SVM, all features | 561 | 94.78% | 94.25% | 0.434768 | 0.491318 | N/A |
+| SVM + PCA 100 | 100 | 94.45% | 93.89% | 0.221329 | 0.155827 | 95.07% |
+| SVM + PCA 50 | 50 | 92.84% | 92.25% | 0.172355 | 0.104416 | 87.89% |
+| SVM + PCA 20 | 20 | 88.78% | 88.00% | 0.155105 | 0.074761 | 77.73% |
+
+![Validation accuracy and macro-F1 for the four SVM configurations](results/svm_pca_comparison.png)
+
+The full-feature SVM achieved the highest accuracy and macro-F1. PCA with 100
+components was the closest: accuracy dropped by 0.33 percentage points while
+training was about 1.96 times faster and prediction was about 3.15 times faster
+in this run, even including PCA overhead. Reducing to 50 or 20 components saved
+more time but reduced accuracy by 1.94 or 6.00 percentage points respectively.
+PCA keeps directions with high variance, which are not necessarily the
+directions that best distinguish activities; retaining variance does not
+guarantee retaining classification accuracy.
+
+The CSV stores scores as fractions, timings in seconds, and
+`pca_variance_retained_ratio` as a fraction of total **standardized training**
+variance. This differs from the earlier PCA explained-variance analysis, which
+uses unscaled features. The no-PCA row leaves the retained-variance field
+blank because no PCA was fitted. It reruns the baseline for comparable timings;
+the original Random Forest, KNN, and SVM results files are preserved.
+
+**Comparison limitations:** `gamma="scale"` uses
+`1 / (n_input_features * training_input.var())`, where `training_input` is the
+data reaching SVM after preprocessing. Keeping this setting fixed does not
+keep its numeric value fixed: effective gamma changes from about 0.00178253
+without PCA to 0.00187491, 0.00202824, and 0.00229331 with 100, 50, and 20
+components. Each value is recorded in the CSV. Thus, the comparison measures
+the combined effect of dimensionality reduction and the resulting automatic
+kernel-width adjustment, rather than isolating feature count at fixed gamma.
+This is one participant split and one timing run per configuration, in a fixed
+order; small accuracy differences and speed ratios may vary with participants,
+computer workload, and timing repetition. These are validation results and
+make no claim about final held-out test performance.
+
+The script saves `results/svm_pca_comparison.csv` and
+`results/svm_pca_comparison.png`. Run all project tests with:
+
+```bash
+python -m unittest discover -s src -p 'test_*.py' -v
+```
+
+The new experiment tests check participant separation, training-only scaler
+and PCA fitting, validation transformations, component dimensions, all four
+configurations, known metric values, timings, and CSV/PNG outputs. Test outputs
+use temporary directories and preserve the recorded experiment results.
+
 ## Generated Results
 
 The `results/` folder contains:
@@ -199,6 +279,8 @@ The `results/` folder contains:
 - `svm_metrics.csv`
 - `svm_classification_report.csv`
 - `svm_confusion_matrix.png`
+- `svm_pca_comparison.csv`
+- `svm_pca_comparison.png`
 - `random_forest_confusion_matrix.png`
 - `random_forest_metrics.csv`
 - `random_forest_participants.csv`
@@ -213,6 +295,6 @@ The `results/` folder contains:
 - [x] Random Forest evaluation
 - [x] KNN implementation and validation evaluation
 - [x] SVM implementation and validation evaluation
-- [ ] PCA experiments
+- [x] Focused SVM + PCA comparison (100, 50, and 20 components)
 - [ ] Final test evaluation
 - [ ] Final report and presentation
