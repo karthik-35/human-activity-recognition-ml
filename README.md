@@ -58,6 +58,32 @@ Install dependencies:
 python -m pip install -r requirements.txt
 ```
 
+## Running KNN
+
+```bash
+python src/knn.py
+```
+
+This baseline uses scikit-learn's `KNeighborsClassifier(n_neighbors=5)` with
+the default uniform voting and Euclidean distance. It uses the 561 supplied
+HAR features directly, without additional scaling or PCA.
+
+KNN calls the same `get_train_validation_data()` helper as Random Forest:
+5,551 training samples from 16 participants and 1,801 validation samples from
+participants 1, 3, 15, 25, and 27. The held-out test set is never loaded.
+The script saves validation accuracy, macro-F1, and timings to
+`results/knn_metrics.csv`, and a labeled confusion matrix to
+`results/knn_confusion_matrix.png`. Timings measure only `fit` and validation
+`predict`, excluding data loading, metric calculation, and plotting; they vary
+by computer and workload. KNN stores training examples during fitting, so most
+of its computation happens during prediction.
+
+Run the KNN tests (including a check against the local HAR training data):
+
+```bash
+python -m unittest discover -s src -p 'test_knn.py' -v
+```
+
 ## Running Random Forest
 
 ```bash
@@ -111,6 +137,8 @@ python -m unittest discover -s src -p 'test_pca*.py' -v
 
 The `results/` folder contains:
 
+- `knn_metrics.csv`
+- `knn_confusion_matrix.png`
 - `random_forest_confusion_matrix.png`
 - `random_forest_metrics.csv`
 - `random_forest_participants.csv`
@@ -123,7 +151,7 @@ The `results/` folder contains:
 - [x] Participant-separated training and validation
 - [x] Random Forest implementation
 - [x] Random Forest evaluation
-- [ ] KNN implementation
+- [x] KNN implementation and validation evaluation
 - [ ] SVM implementation
 - [ ] PCA experiments
 - [ ] Final test evaluation
