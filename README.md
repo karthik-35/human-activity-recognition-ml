@@ -103,6 +103,63 @@ This trains Random Forest and evaluates it on a participant-separated validation
 
 These are validation results, not final test results.
 
+## Running SVM
+
+```bash
+python src/svm.py
+```
+
+This baseline uses a scikit-learn pipeline with `StandardScaler` followed by
+`SVC(kernel="rbf", C=1.0, gamma="scale", random_state=42)`. Other SVC options
+keep their defaults; probability estimation is disabled. No hyperparameter
+tuning or PCA is performed.
+
+The RBF kernel depends on distances between samples. StandardScaler centers
+each feature and scales it to unit variance so features with larger variation
+do not dominate those distances. The pipeline fits the scaler only on training
+participants, then transforms validation samples using those same training
+means and scales. Validation data never contributes to fitting either step.
+
+SVM calls the same `get_train_validation_data()` helper as Random Forest and
+KNN: 5,551 training samples from 16 participants and 1,801 validation samples
+from participants 1, 3, 15, 25, and 27. There is no participant overlap, and
+the held-out test set is never loaded. All 561 supplied features are used.
+
+Accuracy is the fraction of correctly classified validation samples. Macro-F1
+is the unweighted mean of the six activity F1 scores, using the same definition
+as the existing baselines. The classification report includes per-class
+precision, recall, F1, and support (the number of true samples), followed by
+macro and support-weighted averages. Undefined precision or F1 is recorded as
+zero. Confusion matrix rows are true activities; columns are predicted ones.
+
+| Metric | SVM Validation Result |
+|---|---|
+| Accuracy | 94.78% |
+| Macro-F1 | 94.25% |
+| Training time | 0.432295 seconds |
+| Prediction time | 0.489224 seconds |
+
+Timings measure pipeline `fit` and `predict`, including training-time scaling
+and validation-time transformation respectively. Data loading, evaluation,
+and plotting are excluded. These are single-run timings and depend on the
+computer and workload. SVM scored higher on this validation split than the
+saved Random Forest (93.11% accuracy) and KNN (90.62% accuracy) baselines;
+these results do not establish performance on the held-out test set.
+
+The script saves `results/svm_metrics.csv`,
+`results/svm_classification_report.csv`, and
+`results/svm_confusion_matrix.png`.
+
+Run all project tests, including the SVM tests, with the dataset installed:
+
+```bash
+python -m unittest discover -s src -p 'test_*.py' -v
+```
+
+The SVM tests check the shared participant split, training-only scaler fitting,
+validation transformation, prediction shape, known metric values, and output
+files. Test outputs go to temporary directories so saved results are preserved.
+
 ## PCA Explained Variance
 
 Run the analysis with the project virtual environment active:
@@ -139,6 +196,9 @@ The `results/` folder contains:
 
 - `knn_metrics.csv`
 - `knn_confusion_matrix.png`
+- `svm_metrics.csv`
+- `svm_classification_report.csv`
+- `svm_confusion_matrix.png`
 - `random_forest_confusion_matrix.png`
 - `random_forest_metrics.csv`
 - `random_forest_participants.csv`
@@ -152,7 +212,7 @@ The `results/` folder contains:
 - [x] Random Forest implementation
 - [x] Random Forest evaluation
 - [x] KNN implementation and validation evaluation
-- [ ] SVM implementation
+- [x] SVM implementation and validation evaluation
 - [ ] PCA experiments
 - [ ] Final test evaluation
 - [ ] Final report and presentation
