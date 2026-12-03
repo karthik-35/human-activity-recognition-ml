@@ -297,4 +297,4 @@ The `results/` folder contains:
 - [x] SVM implementation and validation evaluation
 - [x] Focused SVM + PCA comparison (100, 50, and 20 components)
 - [ ] Final test evaluation
-- [ ] Final report and presentation
+- [x] Final report and presentation
