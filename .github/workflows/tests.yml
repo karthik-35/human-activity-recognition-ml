@@ -1,0 +1,46 @@
+name: ML correctness tests
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      MPLBACKEND: Agg
+      OPENBLAS_NUM_THREADS: "1"
+      OMP_NUM_THREADS: "1"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+      - name: Install experiment and test dependencies
+        run: python -m pip install -r requirements.txt
+      - name: Run data-independent regression tests
+        env:
+          PYTHONPATH: src
+        run: >-
+          python -m unittest -v
+          test_load_data test_split_data test_random_forest test_download_data
+          test_pca.TestPCAFromScratch test_pca_analysis
+          test_knn.TestKNN.test_known_predictions_metrics_timing_and_saved_outputs
+          test_svm.TestSVM.test_known_predictions_metrics_timings_and_output_files
+          test_svm.TestSVM.test_scaler_is_fitted_only_on_training_and_reused_for_shifted_validation
+          test_svm_pca_experiment.TestSVMPCAExperiment.test_known_metrics_and_total_pipeline_timings
+          test_svm_pca_experiment.TestSVMPCAExperiment.test_scaler_and_pca_fit_only_training_and_transform_shifted_validation
+          test_svm_pca_experiment.TestSVMPCAExperiment.test_all_four_configurations_metrics_and_files_using_shared_split
+      - name: Obtain verified public training data (about 58 MB archive)
+        run: python scripts/download_data.py
+      - name: Run every test, including HAR integration tests
+        run: python -m unittest discover -s src -p 'test_*.py' -v
+      - name: Check whitespace and preserve recorded results
+        run: |
+          git diff --check
+          git diff --exit-code -- results/

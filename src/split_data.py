@@ -24,9 +24,8 @@ def get_train_validation_data():
     subjects_train = subjects[train_idx]
     subjects_val = subjects[val_idx]
 
-    assert len(
-        np.intersect1d(subjects_train, subjects_val)
-    ) == 0
+    if np.intersect1d(subjects_train, subjects_val).size:
+        raise ValueError("Training and validation participants must not overlap.")
 
     return (
         X_train, X_val,

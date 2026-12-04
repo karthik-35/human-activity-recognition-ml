@@ -1,300 +1,262 @@
+# Human Activity Recognition: Generalization to Unseen Participants
 
-# Human Activity Recognition Using Machine Learning
+Classify six activities from smartphone accelerometer and gyroscope features,
+comparing **KNN, Random Forest, and RBF SVM** on the UCI HAR dataset. The central
+question is whether models generalize to people excluded from training. A focused
+study examines the validation accuracy and runtime tradeoff of PCA before SVM.
 
-CSCE 4205 - Machine Learning Group Project
+**Built as part of a three-person team project** for CSCE 4205 — Machine Learning.
+Documented team roles: Neevia Vinod (KNN), Karthikeya Pullemla (Random Forest),
+Milan Chaulagain (SVM); PCA experiments, report, and presentation were shared work.
+These are team results; repository commit authorship does not establish individual
+implementation ownership.
 
-## Project Overview
+- **Data:** 10,299 windows, 561 supplied features, six activities, 30 participants.
+- **Design:** 5,551 fitting rows / 16 participants and 1,801 validation rows / five
+  different participants. The official 2,947-row test split remains reserved.
+- **Methodology:** shared participant split, training-only scaling/PCA, fixed seeds,
+  accuracy and macro-F1, confusion matrices, and Random Forest participant analysis.
+- **Strongest saved result:** SVM reaches **94.78% validation accuracy / 94.25%
+  macro-F1**. Random Forest's participant 25 result (**79.22% accuracy**) shows why
+  aggregate performance alone is insufficient.
+- **Engineering:** NumPy/SVD PCA with mathematical correctness tests, preprocessing
+  boundary tests, verified data download, isolated reproduction outputs, and CI.
+- **Limits:** one validation split, single-run timings, and no finalized held-out
+  test evaluation. These results do not establish deployment performance.
 
-This project uses smartphone sensor data to recognize six human activities:
+## Recorded validation results
 
-- Walking
-- Walking Upstairs
-- Walking Downstairs
-- Sitting
-- Standing
-- Laying
+All classifier scores below use the same participant-separated validation set.
+Accuracy is the fraction of correctly classified windows; macro-F1 gives each
+activity equal weight. These pooled metrics are not averages over participants.
 
-We use the UCI Human Activity Recognition (HAR) dataset and compare three machine learning algorithms:
+| Model | Validation accuracy | Validation macro-F1 | Source |
+|---|---:|---:|---|
+| KNN, k=5 | 90.62% | 90.03% | [CSV](results/knn_metrics.csv) |
+| Random Forest, 100 trees | 93.11% | 92.33% | [CSV](results/random_forest_metrics.csv) |
+| RBF SVM, C=1 | 94.78% | 94.25% | [CSV](results/svm_metrics.csv) |
 
-1. K-Nearest Neighbors (KNN)
-2. Random Forest
-3. RBF-kernel Support Vector Machine (SVM)
+Each baseline has a labeled confusion matrix in `results/`. SVM also has a
+[per-class report](results/svm_classification_report.csv). Only Random Forest has
+[saved participant metrics](results/random_forest_participants.csv): participant
+25 scores 79.22% accuracy / 75.19% macro-F1, while participant 15 scores 100% on
+both. All six activities occur for each of these validation participants. The
+[participant report](reports/random_forest_validation.md) discusses the variation
+without attributing it to an untested cause.
 
-We will also study how PCA dimensionality reduction affects SVM performance.
+The CSVs include fit/prediction seconds from individual runs. They are historical
+observations, not hardware benchmarks. No fitted model files, per-window
+predictions, confidence intervals, or held-out test metrics are tracked.
 
-## Team Responsibilities
+## Dataset and evaluation protocol
 
-- Neevia Vinod: KNN
-- Karthikeya Pullemla: Random Forest
-- Milan Chaulagain: RBF-kernel SVM
-- All members: PCA experiments, report, and presentation
+Use [UCI Human Activity Recognition Using Smartphones](https://archive.ics.uci.edu/dataset/240/human+activity+recognition+using+smartphones),
+DOI [10.24432/C54S4K](https://doi.org/10.24432/C54S4K). The six labels are walking,
+walking upstairs, walking downstairs, sitting, standing, and laying. Recognizing
+these activities from inertial sensors is relevant to mobile and wearable sensing;
+separating people tests transfer beyond the people used for fitting.
 
-## Dataset
+The project uses the dataset's **561 precomputed features**, rather than training
+on raw signals. UCI provides features from 2.56-second windows with 50% overlap
+and describes them as normalized to [-1, 1]. Grouping by participant keeps all
+windows from a person together. Upstream feature extraction and normalization
+are supplied by UCI and are not reproduced or independently audited here.
 
-Source: https://archive.ics.uci.edu/dataset/240/human+activity+recognition+using+smartphones
+| Subset | Windows | Participants | Purpose |
+|---|---:|---:|---|
+| Official training split | 7,352 | 21 | Source for fitting and validation |
+| Fitting subset | 5,551 | 16 | Fit estimators and preprocessing |
+| Validation subset | 1,801 | 5 | Compare models and PCA configurations |
+| Official held-out test split | 2,947 | 9 | Reserved; no final evaluation recorded |
 
-The dataset contains 10,299 samples, 561 features, and data from 30 participants.
+[The shared splitter](src/split_data.py) loads only `train`, then uses
+`GroupShuffleSplit(n_splits=1, test_size=0.2, random_state=42)`. The fraction refers
+to participants, not rows; it is not stratified by activity.
 
-Download and extract the dataset into:
+- Fitting IDs: **5, 6, 7, 8, 11, 14, 16, 17, 19, 21, 22, 23, 26, 28, 29, 30**.
+- Validation IDs: **1, 3, 15, 25, 27**.
+- Official test IDs: **2, 4, 9, 10, 12, 13, 18, 20, 24**.
 
-data/UCI HAR Dataset/
+These sets are disjoint in the official files. The splitter rejects overlapping
+fitting/validation participant sets. IDs are grouping metadata, never model
+features. No script performs a hyperparameter search or selects settings using
+test performance. The loader can read the official test split explicitly, but
+training, validation, PCA analysis, and automated tests do not request it.
 
-The dataset is excluded from GitHub.
+## Models and preprocessing
 
-## Setup
+| Method | Repository preprocessing | Estimator settings |
+|---|---|---|
+| KNN | Supplied features directly | `KNeighborsClassifier(n_neighbors=5)`; uniform votes, default Euclidean distance |
+| Random Forest | Supplied features directly | `RandomForestClassifier(n_estimators=100, random_state=42, n_jobs=-1)` |
+| RBF SVM | `StandardScaler` in a scikit-learn pipeline | `SVC(kernel="rbf", C=1.0, gamma="scale", random_state=42)` |
+| SVM + PCA | Training-fitted StandardScaler, then NumPy `PCAFromScratch`; no whitening | Same SVC settings |
 
-Use Python 3.11.
+Other estimator options retain scikit-learn defaults; SVM probability estimation
+is disabled. KNN has no random fitting step. Every scaler and PCA is fitted only
+on fitting rows; validation uses the stored training statistics and directions.
+No repository feature selection or learned normalization uses validation/test
+rows. The three baselines use different preprocessing, so this compares these
+configured pipelines rather than isolating estimator choice alone.
 
-Create and activate a virtual environment:
+## Focused study: SVM with PCA
+
+**Question:** Does reducing the input dimensions make RBF SVM faster while
+preserving validation accuracy? The independent variable is no PCA versus
+100, 50, or 20 components. The split, labels, scaler procedure, C, kernel, and
+random seed stay fixed. Each configuration fits fresh preprocessing on fitting
+rows. Metrics and all values below come from the
+[focused-study CSV](results/svm_pca_comparison.csv).
+
+| SVM input | Validation accuracy | Validation macro-F1 | Fit (s) | Predict (s) | Standardized training variance retained |
+|---|---:|---:|---:|---:|---:|
+| All 561 features | 94.78% | 94.25% | 0.434768 | 0.491318 | N/A |
+| PCA 100 | 94.45% | 93.89% | 0.221329 | 0.155827 | 95.07% |
+| PCA 50 | 92.84% | 92.25% | 0.172355 | 0.104416 | 87.89% |
+| PCA 20 | 88.78% | 88.00% | 0.155105 | 0.074761 | 77.73% |
+
+![SVM validation comparison](results/svm_pca_comparison.png)
+
+Full-feature SVM has the highest saved scores. PCA-100 comes closest, with an
+accuracy decrease of 0.33 percentage points and lower recorded fit/prediction
+time. More aggressive reduction lowers accuracy further. Retaining feature
+variance does not guarantee retaining information useful for classification.
+
+Fit time includes training scaling, PCA fitting/projection when used, and SVM
+fitting. Prediction time includes validation transformations and prediction.
+Loading, metrics, and plots are excluded. Preprocessing is recomputed per
+configuration. The no-PCA baseline is rerun in this study for comparable timing.
+
+**Control limitation:** `gamma="scale"` computes
+`1 / (n_input_features * training_input.var())`. Its numeric value changes after
+PCA, so this study measures dimensionality reduction together with automatic
+kernel-width adjustment. Effective gamma is recorded in the CSV. It does not
+isolate feature count at fixed gamma. There is one timing run per configuration,
+in fixed order, with no uncertainty estimates or repeated participant splits.
+
+The separate [PCA variance analysis](results/pca_explained_variance.csv) fits
+centered **unscaled** fitting features: 20, 50, and 100 components retain 86.25%,
+93.36%, and 97.40% of training variance. Those totals differ from the standardized
+SVM study. PCA uses reduced SVD; explained variance ratios divide retained sample
+variances by total training variance, including discarded directions.
+
+## Reproduce
+
+Run from the repository root with **Python 3.11**:
 
 ```bash
 python3.11 -m venv .venv
 source .venv/bin/activate
-```
-
-Install dependencies:
-
-```bash
 python -m pip install -r requirements.txt
+python scripts/download_data.py
+python -m unittest discover -s src -p 'test_*.py' -v
+python scripts/reproduce_validation.py
 ```
 
-## Running KNN
+The downloader retrieves the official approximately 58 MB outer ZIP, checks its
+SHA-256, opens the nested `UCI HAR Dataset.zip`, and extracts metadata plus the
+three **training** files to `data/UCI HAR Dataset/`. Data is ignored by Git.
+It refuses to overwrite different local files. For an existing official outer
+ZIP, use `python scripts/download_data.py --archive /path/to/download.zip`.
+Alternatively, manually extract the inner dataset folder at the same location.
+The scripts need `train/X_train.txt`, `train/y_train.txt`, and
+`train/subject_train.txt`; raw inertial signal files are unnecessary.
+
+`reproduce_validation.py` runs all three baselines, unscaled PCA variance analysis,
+and the four SVM/PCA configurations. It writes to ignored `outputs/validation/`,
+including package versions and public participant IDs in `run_manifest.json`.
+It requires a new/empty output directory; subsequent runs can use
+`--output-dir outputs/another-run`. Historical `results/` files are preserved.
+The participant chart can separately be regenerated from its recorded CSV.
+Numerical libraries/platforms can affect floating-point results; timings vary.
+Direct dependency pins retain the original scientific-package versions, but
+transitive dependencies are not fully locked. Historical runs have no manifests.
+
+The original entry points remain supported. **These overwrite their corresponding
+files in `results/`**, so prefer the isolated reproduction command above:
 
 ```bash
 python src/knn.py
-```
-
-This baseline uses scikit-learn's `KNeighborsClassifier(n_neighbors=5)` with
-the default uniform voting and Euclidean distance. It uses the 561 supplied
-HAR features directly, without additional scaling or PCA.
-
-KNN calls the same `get_train_validation_data()` helper as Random Forest:
-5,551 training samples from 16 participants and 1,801 validation samples from
-participants 1, 3, 15, 25, and 27. The held-out test set is never loaded.
-The script saves validation accuracy, macro-F1, and timings to
-`results/knn_metrics.csv`, and a labeled confusion matrix to
-`results/knn_confusion_matrix.png`. Timings measure only `fit` and validation
-`predict`, excluding data loading, metric calculation, and plotting; they vary
-by computer and workload. KNN stores training examples during fitting, so most
-of its computation happens during prediction.
-
-Run the KNN tests (including a check against the local HAR training data):
-
-```bash
-python -m unittest discover -s src -p 'test_knn.py' -v
-```
-
-## Running Random Forest
-
-```bash
 python src/random_forest.py
-```
-
-This trains Random Forest and evaluates it on a participant-separated validation set.
-
-## Current Random Forest Results
-
-| Metric | Validation Result |
-|---|---|
-| Accuracy | 93.11% |
-| Macro-F1 | 92.33% |
-| Training time | Approximately 0.7 seconds |
-| Prediction time | Approximately 0.015 seconds |
-
-These are validation results, not final test results.
-
-## Running SVM
-
-```bash
 python src/svm.py
-```
-
-This baseline uses a scikit-learn pipeline with `StandardScaler` followed by
-`SVC(kernel="rbf", C=1.0, gamma="scale", random_state=42)`. Other SVC options
-keep their defaults; probability estimation is disabled. No hyperparameter
-tuning or PCA is performed.
-
-The RBF kernel depends on distances between samples. StandardScaler centers
-each feature and scales it to unit variance so features with larger variation
-do not dominate those distances. The pipeline fits the scaler only on training
-participants, then transforms validation samples using those same training
-means and scales. Validation data never contributes to fitting either step.
-
-SVM calls the same `get_train_validation_data()` helper as Random Forest and
-KNN: 5,551 training samples from 16 participants and 1,801 validation samples
-from participants 1, 3, 15, 25, and 27. There is no participant overlap, and
-the held-out test set is never loaded. All 561 supplied features are used.
-
-Accuracy is the fraction of correctly classified validation samples. Macro-F1
-is the unweighted mean of the six activity F1 scores, using the same definition
-as the existing baselines. The classification report includes per-class
-precision, recall, F1, and support (the number of true samples), followed by
-macro and support-weighted averages. Undefined precision or F1 is recorded as
-zero. Confusion matrix rows are true activities; columns are predicted ones.
-
-| Metric | SVM Validation Result |
-|---|---|
-| Accuracy | 94.78% |
-| Macro-F1 | 94.25% |
-| Training time | 0.432295 seconds |
-| Prediction time | 0.489224 seconds |
-
-Timings measure pipeline `fit` and `predict`, including training-time scaling
-and validation-time transformation respectively. Data loading, evaluation,
-and plotting are excluded. These are single-run timings and depend on the
-computer and workload. SVM scored higher on this validation split than the
-saved Random Forest (93.11% accuracy) and KNN (90.62% accuracy) baselines;
-these results do not establish performance on the held-out test set.
-
-The script saves `results/svm_metrics.csv`,
-`results/svm_classification_report.csv`, and
-`results/svm_confusion_matrix.png`.
-
-Run all project tests, including the SVM tests, with the dataset installed:
-
-```bash
-python -m unittest discover -s src -p 'test_*.py' -v
-```
-
-The SVM tests check the shared participant split, training-only scaler fitting,
-validation transformation, prediction shape, known metric values, and output
-files. Test outputs go to temporary directories so saved results are preserved.
-
-## PCA Explained Variance
-
-Run the analysis with the project virtual environment active:
-
-```bash
 python src/pca_analysis.py
-```
-
-This reuses our NumPy PCA implementation for 20, 50, and 100 components.
-PCA is fitted only on the training participants returned by the existing
-participant-separated split (`random_state=42`). Validation participants are
-excluded from fitting, and the held-out test split is never loaded.
-Features are centered using their training means, with no additional scaling.
-
-For each principal component, the explained variance is its squared singular
-value divided by `n_train - 1`. Its explained variance ratio divides that
-variance by the total variance across all training features, including discarded
-components. Summing the retained ratios gives the total fraction preserved.
-For data with no variation, the implementation reports zero variances and ratios.
-
-The script prints the totals and saves `results/pca_explained_variance.csv` and
-`results/pca_explained_variance.png`. The CSV contains a fraction in
-`total_explained_variance_ratio` and a percentage in `variance_preserved_percent`.
-
-Run the original PCA tests and the explained variance tests together:
-
-```bash
-python -m unittest discover -s src -p 'test_pca*.py' -v
-```
-
-## Focused SVM + PCA Comparison
-
-**Research question:** Does reducing the number of features with PCA make RBF
-SVM faster while preserving its validation accuracy?
-
-Run the four configurations with the project virtual environment active:
-
-```bash
 python src/svm_pca_experiment.py
+python src/plot_random_forest_participants.py  # chart from recorded CSV only
 ```
 
-The experiment compares all 561 features against 100, 50, and 20 components
-from our existing NumPy `PCAFromScratch`. Every configuration uses the same
-5,551 training samples and 1,801 validation samples from
-`get_train_validation_data()`. Training and validation participants never
-overlap. The held-out test set is never loaded or evaluated.
+No preprocessing command is required before training: scripts load the supplied
+features and fit their own preprocessing. None of these commands evaluates the
+held-out test set. `download_data.py --include-test` optionally places official
+test files on disk; it does not evaluate them. `python src/load_data.py` is a
+metadata inspection command that reads both official splits and therefore needs
+those optional test files.
 
-Each configuration independently fits a fresh `StandardScaler` on training
-data. PCA, when used, is fitted on the standardized training data only.
-Validation data is transformed using those fitted training means, scales,
-and PCA directions. PCA scores are not whitened or scaled again. Every SVM
-uses `SVC(kernel="rbf", C=1.0, gamma="scale", random_state=42)` with all other
-settings at their defaults. No hyperparameter search is performed.
+## Tests and CI
 
-Training time includes scaling and transforming training data, fitting and
-applying PCA when present, and fitting SVM. Prediction time includes validation
-scaling, PCA transformation when present, and SVM prediction. Data loading,
-metrics, and plotting are excluded. Preprocessing is recomputed for each
-configuration, with no shared fitted scaler or cached PCA decomposition.
+[GitHub Actions](.github/workflows/tests.yml) uses Python 3.11 and a headless plotting
+backend. It first runs synthetic tests without any dataset, then downloads only
+the public training files from the verified archive and runs **every test**.
+No credentials, GPU, held-out data, or timing thresholds are required. Existing
+HAR integration tests remain mandatory. The workflow's first test step lists the
+same data-independent cases that can be run locally without downloading data.
 
-| Configuration | SVM input features | Accuracy | Macro-F1 | Training (s) | Prediction (s) | PCA variance retained |
-|---|---:|---:|---:|---:|---:|---:|
-| SVM, all features | 561 | 94.78% | 94.25% | 0.434768 | 0.491318 | N/A |
-| SVM + PCA 100 | 100 | 94.45% | 93.89% | 0.221329 | 0.155827 | 95.07% |
-| SVM + PCA 50 | 50 | 92.84% | 92.25% | 0.172355 | 0.104416 | 87.89% |
-| SVM + PCA 20 | 20 | 88.78% | 88.00% | 0.155105 | 0.074761 | 77.73% |
+Coverage includes row alignment and loader failures; deterministic whole-participant
+splitting; actual KNN, forest, and SVM fits; training-only scaler/PCA fitting;
+known metric values; participant masking; PCA mathematics and invalid components;
+and CSV/PNG outputs in temporary directories. Tests do not prove generalization
+beyond this dataset or exhaustive correctness of scikit-learn. No lint/format tool
+is configured.
 
-![Validation accuracy and macro-F1 for the four SVM configurations](results/svm_pca_comparison.png)
+## Project layout
 
-The full-feature SVM achieved the highest accuracy and macro-F1. PCA with 100
-components was the closest: accuracy dropped by 0.33 percentage points while
-training was about 1.96 times faster and prediction was about 3.15 times faster
-in this run, even including PCA overhead. Reducing to 50 or 20 components saved
-more time but reduced accuracy by 1.94 or 6.00 percentage points respectively.
-PCA keeps directions with high variance, which are not necessarily the
-directions that best distinguish activities; retaining variance does not
-guarantee retaining classification accuracy.
-
-The CSV stores scores as fractions, timings in seconds, and
-`pca_variance_retained_ratio` as a fraction of total **standardized training**
-variance. This differs from the earlier PCA explained-variance analysis, which
-uses unscaled features. The no-PCA row leaves the retained-variance field
-blank because no PCA was fitted. It reruns the baseline for comparable timings;
-the original Random Forest, KNN, and SVM results files are preserved.
-
-**Comparison limitations:** `gamma="scale"` uses
-`1 / (n_input_features * training_input.var())`, where `training_input` is the
-data reaching SVM after preprocessing. Keeping this setting fixed does not
-keep its numeric value fixed: effective gamma changes from about 0.00178253
-without PCA to 0.00187491, 0.00202824, and 0.00229331 with 100, 50, and 20
-components. Each value is recorded in the CSV. Thus, the comparison measures
-the combined effect of dimensionality reduction and the resulting automatic
-kernel-width adjustment, rather than isolating feature count at fixed gamma.
-This is one participant split and one timing run per configuration, in a fixed
-order; small accuracy differences and speed ratios may vary with participants,
-computer workload, and timing repetition. These are validation results and
-make no claim about final held-out test performance.
-
-The script saves `results/svm_pca_comparison.csv` and
-`results/svm_pca_comparison.png`. Run all project tests with:
-
-```bash
-python -m unittest discover -s src -p 'test_*.py' -v
+```text
+.github/workflows/tests.yml           # synthetic tests + full HAR integration suite
+scripts/
+  download_data.py                    # verified official data setup
+  reproduce_validation.py            # isolated validation runs and run manifest
+src/
+  load_data.py, split_data.py         # aligned loading and participant grouping
+  knn.py, random_forest.py, svm.py     # three validation baselines
+  pca.py, pca_analysis.py             # NumPy PCA and unscaled variance analysis
+  svm_pca_experiment.py               # focused standardized PCA/SVM study
+  plot_random_forest_participants.py  # chart from recorded participant CSV
+  test_*.py                          # synthetic and HAR integration tests
+results/
+  {knn,random_forest,svm}_metrics.csv
+  {knn,random_forest,svm}_confusion_matrix.png
+  random_forest_participants.{csv,png}
+  svm_classification_report.csv
+  pca_explained_variance.{csv,png}
+  svm_pca_comparison.{csv,png}
+reports/
+  random_forest_validation.md
+  repository_review.md                # methodology review and remaining limitations
+requirements.txt
+README.md
+data/UCI HAR Dataset/                # local, ignored
+outputs/                            # local reproduction outputs, ignored
 ```
 
-The new experiment tests check participant separation, training-only scaler
-and PCA fitting, validation transformations, component dimensions, all four
-configurations, known metric values, timings, and CSV/PNG outputs. Test outputs
-use temporary directories and preserve the recorded experiment results.
+## Limitations and team context
 
-## Generated Results
+The saved experiments use one fixed validation split with five validation people.
+Repeated inspection can influence model choices; validation scores are exploratory
+selection evidence, not an unbiased final estimate. There are no group cross-validation
+intervals, repeated timing measurements, or final held-out test results. Participant
+analysis currently covers only Random Forest. Upstream normalization is inherited
+from the supplied features. A final experiment should freeze the model and protocol
+before fitting on the official training split and evaluating the reserved test
+participants once; that experiment is not implemented here.
 
-The `results/` folder contains:
+This repository originated as a CSCE 4205 team project comparing three methods and
+then studying one in more depth. Documented responsibilities remain Neevia Vinod
+(KNN), Karthikeya Pullemla (Random Forest), Milan Chaulagain (SVM), and all members
+(PCA experiments, report, presentation). The earlier README marked the final course
+report and presentation complete, but those deliverables are not tracked here.
+Individual implementation ownership beyond the documented roles cannot be verified
+from commit authorship alone. No project source-code license is currently included;
+team agreement is needed before choosing one.
 
-- `knn_metrics.csv`
-- `knn_confusion_matrix.png`
-- `svm_metrics.csv`
-- `svm_classification_report.csv`
-- `svm_confusion_matrix.png`
-- `svm_pca_comparison.csv`
-- `svm_pca_comparison.png`
-- `random_forest_confusion_matrix.png`
-- `random_forest_metrics.csv`
-- `random_forest_participants.csv`
-- `pca_explained_variance.csv`
-- `pca_explained_variance.png`
-
-## Project Status
-
-- [x] Dataset loading
-- [x] Participant-separated training and validation
-- [x] Random Forest implementation
-- [x] Random Forest evaluation
-- [x] KNN implementation and validation evaluation
-- [x] SVM implementation and validation evaluation
-- [x] Focused SVM + PCA comparison (100, 50, and 20 components)
-- [ ] Final test evaluation
-- [x] Final report and presentation
+Dataset credit: Anguita, Ghio, Oneto, Parra, and Reyes-Ortiz,
+*A Public Domain Dataset for Human Activity Recognition Using Smartphones*,
+ESANN 2013; see the linked UCI dataset and its accompanying documentation.

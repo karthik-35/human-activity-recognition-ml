@@ -12,7 +12,8 @@ import csv
 from split_data import get_train_validation_data
 
 
-def train_random_forest():
+def train_random_forest(results_dir=None):
+    """Fit on training participants and save validation outputs to results_dir."""
     (
         X_train, X_val,
         y_train, y_val,
@@ -54,8 +55,10 @@ def train_random_forest():
         "Laying"
     ]
 
-    results_dir = Path(__file__).resolve().parent.parent / "results"
-    results_dir.mkdir(exist_ok=True)
+    if results_dir is None:
+        results_dir = Path(__file__).resolve().parent.parent / "results"
+    results_dir = Path(results_dir)
+    results_dir.mkdir(parents=True, exist_ok=True)
 
     ConfusionMatrixDisplay.from_predictions(
         y_val,
