@@ -17,7 +17,9 @@ implementation ownership.
 - **Methodology:** shared participant split, training-only scaling/PCA, fixed seeds,
   accuracy and macro-F1, confusion matrices, and Random Forest participant analysis.
 - **Strongest saved result:** SVM reaches **94.78% validation accuracy / 94.25%
-  macro-F1**. Random Forest's participant 25 result (**79.22% accuracy**) shows why
+  macro-F1**; PCA-100 reaches **94.45% validation accuracy / 93.89% macro-F1**
+  with lower recorded runtime.
+  Random Forest's participant 25 result (**79.22% accuracy**) shows why
   aggregate performance alone is insufficient.
 - **Engineering:** NumPy/SVD PCA with mathematical correctness tests, preprocessing
   boundary tests, verified data download, isolated reproduction outputs, and CI.
@@ -257,6 +259,18 @@ Individual implementation ownership beyond the documented roles cannot be verifi
 from commit authorship alone. No project source-code license is currently included;
 team agreement is needed before choosing one.
 
-Dataset credit: Anguita, Ghio, Oneto, Parra, and Reyes-Ortiz,
+Dataset citation: Reyes-Ortiz, J., Anguita, D., Ghio, A., Oneto, L., and Parra, X.
+(2013), *Human Activity Recognition Using Smartphones*, UCI Machine Learning
+Repository, DOI [10.24432/C54S4K](https://doi.org/10.24432/C54S4K).
+The [UCI dataset page](https://archive.ics.uci.edu/dataset/240/human+activity+recognition+using+smartphones)
+lists the dataset under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
+The [official archive](https://archive.ics.uci.edu/static/public/240/human%2Bactivity%2Brecognition%2Busing%2Bsmartphones.zip)
+also contains a legacy `README.txt` prohibiting commercial use, which differs from
+the current UCI license listing. The downloader preserves that notice locally.
+Clarify these differing notices with the dataset maintainers before commercial
+dataset use or redistribution. The dataset is not redistributed in this repository.
+Neither dataset notice licenses the team's source code.
+
+Related paper: Anguita, Ghio, Oneto, Parra, and Reyes-Ortiz,
 *A Public Domain Dataset for Human Activity Recognition Using Smartphones*,
 ESANN 2013; see the linked UCI dataset and its accompanying documentation.

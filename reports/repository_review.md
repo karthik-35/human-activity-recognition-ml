@@ -253,14 +253,15 @@ Different baseline preprocessing, changing effective gamma, no timing repetition
 and absent original manifests remain explicit limitations. There is no final-test
 runner/result, no repeated group evaluation, and no persisted model/prediction audit
 trail. Upstream normalization is inherited. CI depends on public package/UCI network
-availability; it has not yet run on GitHub.
+availability. The initial local checks were followed by a successful
+[GitHub Actions run on `e7f1499`](https://github.com/karthik-35/human-activity-recognition-ml/actions/runs/47447191704).
 
 There is no discovered technical blocker to presenting the repository honestly as
-a validation-only team project. Publishing still requires the owner's explicit
-approval; team agreement on release and any source-code license is a separate
-ownership decision. No source-code license is currently supplied, and none was
-invented for the team. Course deliverables should be linked only if available and
-authorized. No repository visibility change was attempted.
+a validation-only team project. The owner confirmed that course policy permits
+public source-code publication and that the teammates agreed to publication.
+No source-code license is currently supplied; choosing one remains a separate
+team decision. Course deliverables should be linked only if available and
+authorized.
 
 Recommendation: feature the repository for an SWE/ML internship portfolio, emphasizing
 participant-separated evaluation, preprocessing boundaries, and participant-level
